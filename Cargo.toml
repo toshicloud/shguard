@@ -1,12 +1,12 @@
 [package]
 name = "toshi-shguard"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.93"
 license = "Apache-2.0 OR MIT"
 authors = ["Toshi contributors"]
 repository = "https://github.com/toshicloud/shguard"
-description = "Pure-Rust, #![forbid(unsafe_code)] tree-sitter Bash AST read-only analyzer and command risk planner"
+description = "Pure-Rust, #![forbid(unsafe_code)] tree-sitter Bash AST analyzer, command risk planner, and core-binary effect analyzers"
 readme = "README.md"
 keywords = ["bash", "shell", "tree-sitter", "security", "ast"]
 categories = ["parsing", "command-line-utilities", "development-tools"]
