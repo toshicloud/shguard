@@ -29,9 +29,15 @@
 //!
 //! [`plan_command`] and [`Script::plan`] say how a line runs ([`ShellPlan`]): straight through `execve` when it is
 //! one literal, audited read, and through a shell otherwise.
+//!
+//! [`analyzers`] classifies the 17 high-risk core binaries ([`analyzers::HELD`]) into pure-Rust
+//! effects and scopes ([`analyzers::CommandVerdict`]), and [`git_flags`] provides the canonical
+//! `git` top-level option tables shared across analyzers and permission screens.
 
 #![forbid(unsafe_code)]
 
+pub mod analyzers;
+pub mod git_flags;
 pub mod plan;
 mod unparsed;
 mod walk;

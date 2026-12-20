@@ -1,7 +1,7 @@
 # toshi-shguard
 
 Pure-Rust, `#![forbid(unsafe_code)]` tree-sitter Bash AST read-only analyzer,
-command splitter, and execution risk planner.
+command splitter, execution risk planner, and core-binary effect analyzer.
 
 `toshi-shguard` parses a shell command line with `tree-sitter-bash`, performs
 no filesystem or process I/O, and deterministically classifies commands for
@@ -33,7 +33,18 @@ permission pipelines, sandboxes, and execution planners.
   `CommandDomain`)**: categorizes core binaries across filesystem mutation,
   VCS, network, privilege/runners, scripted search/transform, and package/build
   domains.
-- **`#![forbid(unsafe_code)]`**: zero `unsafe` code in the crate.
+- **Pure-Rust command analyzers (`analyzers`)**: classifies 17 high-risk core
+  binaries (`bash`, `dig`, `env`, `find`, `git`, `host`, `mkdir`, `nice`,
+  `nslookup`, `ping`, `sed`, `sh`, `sort`, `tee`, `timeout`, `touch`, `uniq`)
+  into pure-Rust `Effect` sets (`Read`, `Write`, `Network`, `Exec`) and
+  concrete `Scope` values (`read_paths`, `write_paths`, `hosts`, `resources`),
+  failing closed with `CommandVerdict::Refused` or `scope: None` when effects
+  or paths cannot be proven from `argv` alone.
+- **Canonical `git` global option tables (`git_flags`)**: exports `VALUED`,
+  `VALUED_JOINED`, and `FLAGS` for normalizing top-level `git` invocations
+  before subcommand matching.
+- **`#![forbid(unsafe_code)]`**: zero `unsafe` code and only `tree-sitter` /
+  `tree-sitter-bash` as runtime dependencies.
 
 ## Usage
 
@@ -41,15 +52,16 @@ Add `toshi-shguard` to `Cargo.toml`:
 
 ```toml
 [dependencies]
-toshi-shguard = "0.1.0"
+toshi-shguard = "0.2.0"
 ```
 
-Parse, classify, and plan shell commands:
+Parse, classify, plan, and analyze shell commands:
 
 ```rust
 use toshi_shguard::{
-    CommandDomain, Programs, Reason, ShellPlan, analyze_readonly_shell, command_domain, parse,
-    plan_command,
+    CommandDomain, Programs, Reason, ShellPlan, analyze_readonly_shell,
+    analyzers::{CommandVerdict, Effect, analyze_verdict},
+    command_domain, git_flags, parse, plan_command,
 };
 
 let programs = Programs {
@@ -88,6 +100,25 @@ assert!(analyze_readonly_shell("rm -rf build").is_none());
 // 4. Classify high-risk binary domains.
 assert_eq!(command_domain("rm"), Some(CommandDomain::FilesystemMutation));
 assert_eq!(command_domain("curl"), Some(CommandDomain::Network));
+
+// 5. Analyze a core-binary invocation into pure-Rust effects and scope.
+let argv: Vec<String> = ["sort", "-o", "out.txt", "input.txt"]
+    .into_iter()
+    .map(str::to_string)
+    .collect();
+match analyze_verdict(&argv, "/work") {
+    CommandVerdict::Analyzed { effects, scope } => {
+        assert_eq!(effects, vec![Effect::Read, Effect::Write]);
+        let scope = scope.expect("concrete scope");
+        assert_eq!(scope.read_paths, vec!["/work/input.txt"]);
+        assert_eq!(scope.write_paths, vec!["/work/out.txt"]);
+    }
+    CommandVerdict::Refused(reason) => panic!("unexpected refusal: {reason}"),
+}
+
+// 6. Inspect canonical git global option tables.
+assert!(git_flags::VALUED.contains(&"-C"));
+assert!(git_flags::FLAGS.contains(&"--no-pager"));
 ```
 
 ## License
